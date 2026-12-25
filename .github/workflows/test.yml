@@ -1,0 +1,52 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "23 4 * * 1" # weekly, because distros and Docker's repos change
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck ./*.sh tests/*.sh
+
+  install-docker:
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:22.04
+          - ubuntu:24.04
+          - ubuntu:26.04
+          - debian:12
+          - debian:13
+          - oraclelinux:8
+          - oraclelinux:9
+          - oraclelinux:10
+          - rockylinux/rockylinux:9
+          - almalinux:10
+          - fedora:44
+          - amazonlinux:2023
+          - opensuse/leap:16.0
+          - archlinux:latest
+          - alpine:3.22
+    steps:
+      - uses: actions/checkout@v4
+      - run: LOG_DIR=. tests/distro-test.sh "${{ matrix.image }}" || { tail -50 ./*.log; exit 1; }
+
+  static-binaries:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: INSTALL_ARGS=--static LOG_DIR=. tests/distro-test.sh debian:13 || { tail -50 ./*.log; exit 1; }
