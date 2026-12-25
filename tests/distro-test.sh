@@ -38,6 +38,8 @@ sh /repo/install-docker.sh $INSTALL_ARGS
 PATH="$PATH:/usr/local/bin"
 docker compose version
 docker buildx version
+# An older host kernel would hide this: newer ones have no legacy iptables.
+if grep -q '^ID=fedora' /etc/os-release; then iptables -V | grep nf_tables; fi
 # Behind a proxy the containers share the host's network, so take turns.
 if [ -d /lock ]; then exec 9>/lock/daemon && flock 9; fi
 dockerd >/tmp/dockerd.log 2>&1 &

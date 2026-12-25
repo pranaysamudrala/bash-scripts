@@ -308,11 +308,18 @@ install_rpm() {
   done
 
   set -- docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  # Left to choose, Fedora may pick iptables-legacy, which new kernels lack modules for.
+  [ "$distro" != fedora ] || set -- "$@" iptables-nft
   if [ "$PM" = dnf ]; then
     # EL8 and EL9 ship runc, which clashes with the one inside containerd.io.
     as_root dnf install -y --allowerasing "$@"
   else
     as_root yum install -y "$@"
+  fi
+
+  # iptables-legacy was already chosen here, but this kernel cannot run it.
+  if [ "$distro" = fedora ] && ! as_root iptables -t nat -L -n >/dev/null 2>&1; then
+    as_root update-alternatives --set iptables /usr/bin/iptables-nft || true
   fi
 
   # EL10 moved the netfilter modules Docker needs out of the base kernel.
